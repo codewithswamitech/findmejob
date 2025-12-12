@@ -1,334 +1,110 @@
-# Job Board Application
+# Insurance Generator (Monorepo)
 
-A modern, production-ready job search platform built with Next.js 14, Supabase, and Prisma.
+This repo is a **pnpm workspace monorepo** with:
 
-## Tech Stack
+- **Frontend**: React + Vite + TypeScript + Tailwind (`apps/insurance-generator-frontend`)
+- **Backend**: FastAPI (`apps/insurance-generator-backend`)
+- **Worker stub**: containerized service with `/healthz` (built from the backend image)
+- **Infra (Docker Compose)**: Postgres, Redis, and MinIO (S3-compatible)
 
-- **Framework**: Next.js 14 (App Router)
-- **Language**: TypeScript
-- **Styling**: Tailwind CSS
-- **Authentication**: Supabase Auth
-- **Database**: PostgreSQL (via Supabase) + Prisma ORM
-- **State Management**: React Server Components + Client Components
-- **Theme**: next-themes (light/dark mode)
-- **Testing**: Vitest + Testing Library + Playwright
-- **CI/CD**: GitHub Actions
-- **Error Tracking**: Sentry (optional)
-- **API Integration**: Adzuna Jobs API
+Legacy job-board/Next.js code has been archived under `archive/job-board-nextjs/`.
 
-## Features
+## Architecture
 
-- 🔐 **Authentication**: Secure sign-up/sign-in with Supabase Auth
-- 🔍 **Job Search**: Search jobs by keywords, location, and remote options
-- 🛡️ **Security**:
-  - Rate limiting (per-IP and per-user) with sliding window algorithm
-  - Content Security Policy and strict security headers
-  - HTML sanitization with DOMPurify
-- 🎨 **UI/UX**:
-  - Responsive design with Tailwind CSS
-  - Dark/light theme support
-  - Clean navbar and sidebar navigation
-- ⚡ **Performance**: Server-side rendering with Next.js App Router
-- 🧪 **Testing**: Unit tests with Vitest, E2E tests with Playwright
-- 🔄 **CI/CD**: Automated testing and building with GitHub Actions
+```mermaid
+flowchart LR
+  FE[Frontend\n(Vite + React)] -->|HTTP| API[Backend\n(FastAPI)]
+  API --> PG[(Postgres)]
+  API --> R[(Redis)]
+  API --> S3[(MinIO / S3)]
+  W[Worker stub\n(HTTP /healthz)] --> R
+  W --> S3
+```
 
-## Prerequisites
+## Environment
 
-- Node.js 20+
-- pnpm 10+
-- PostgreSQL database (Supabase recommended)
-- Adzuna API credentials
+1. Copy the template:
 
-## Getting Started
+```bash
+cp .env.example .env
+```
 
-### 1. Clone and Install
+2. Update values as needed:
 
-\`\`\`bash
-git clone <repository-url>
-cd project
+- `JWT_SECRET` (required)
+- `GEMINI_API_KEY` (optional in scaffold)
+- Storage bucket/credentials (`S3_*`, `MINIO_*`)
+- Cost guardrails (`COST_USD_SOFT_LIMIT`, `COST_USD_HARD_LIMIT`)
+
+Notes:
+
+- The `.env.example` values are **Docker Compose-friendly** (service names like `postgres`, `redis`, `minio`).
+- If you run the backend outside Docker while using Compose for infra, change:
+  - `DATABASE_URL` host to `localhost`
+  - `REDIS_URL` host to `localhost`
+  - `S3_ENDPOINT_URL` host to `http://localhost:9000`
+
+## Local development (pnpm)
+
+Install dependencies:
+
+```bash
 pnpm install
-\`\`\`
+```
 
-### 2. Environment Variables
+Run **frontend + backend** together:
 
-Create a \`.env.local\` file in the root directory with the following variables:
-
-\`\`\`env
-
-# Database
-
-DATABASE_URL="postgresql://postgres:password@db.supabase.co:5432/postgres"
-
-# Supabase
-
-NEXT_PUBLIC_SUPABASE_URL="https://your-project.supabase.co"
-NEXT_PUBLIC_SUPABASE_ANON_KEY="your-anon-key"
-SUPABASE_SERVICE_ROLE_KEY="your-service-role-key"
-
-# Adzuna API
-
-ADZUNA_APP_ID="your-adzuna-app-id"
-ADZUNA_APP_KEY="your-adzuna-app-key"
-ADZUNA_COUNTRY="us"
-
-# Sentry (optional)
-
-SENTRY_DSN=""
-SENTRY_ENABLED="false"
-NEXT_PUBLIC_SENTRY_ENABLED="false"
-
-# Site Configuration
-
-NEXT_PUBLIC_SITE_URL="http://localhost:3000"
-
-# Rate Limiting
-
-RATE_LIMIT_WINDOW_SEC="60"
-RATE_LIMIT_MAX_REQUESTS="10"
-\`\`\`
-
-### 3. Database Setup
-
-\`\`\`bash
-
-# Generate Prisma client
-
-pnpm db:generate
-
-# Push schema to database
-
-pnpm db:push
-
-# Or run migrations (production)
-
-pnpm db:migrate
-\`\`\`
-
-### 4. Run Development Server
-
-\`\`\`bash
+```bash
 pnpm dev
-\`\`\`
+```
 
-Open [http://localhost:3000](http://localhost:3000) in your browser.
+Individual commands:
 
-## Available Scripts
+```bash
+pnpm frontend:dev
+pnpm backend:dev
+```
 
-- \`pnpm dev\` - Start development server
-- \`pnpm build\` - Build for production
-- \`pnpm start\` - Start production server
-- \`pnpm lint\` - Run ESLint
-- \`pnpm typecheck\` - Run TypeScript type checking
-- \`pnpm format\` - Check code formatting
-- \`pnpm format:write\` - Format code with Prettier
-- \`pnpm test\` - Run unit tests
-- \`pnpm test:watch\` - Run unit tests in watch mode
-- \`pnpm test:e2e\` - Run E2E tests with Playwright
-- \`pnpm db:generate\` - Generate Prisma client
-- \`pnpm db:push\` - Push Prisma schema to database
-- \`pnpm db:migrate\` - Run database migrations
-- \`pnpm db:studio\` - Open Prisma Studio
+Frontend tests:
 
-## Project Structure
+```bash
+pnpm frontend:test
+```
 
-\`\`\`
-project/
-├── .github/
-│ └── workflows/
-│ └── ci.yml # GitHub Actions CI pipeline
-├── .husky/ # Git hooks
-├── e2e/ # Playwright E2E tests
-├── prisma/
-│ └── schema.prisma # Database schema
-├── public/ # Static assets
-├── src/
-│ ├── app/ # Next.js App Router pages
-│ │ ├── api/ # API routes
-│ │ │ └── jobs/
-│ │ │ └── search/ # Job search API endpoint
-│ │ ├── app/ # Protected app routes
-│ │ │ ├── jobs/ # Jobs search page
-│ │ │ └── layout.tsx # App layout with navbar/sidebar
-│ │ ├── auth/ # Authentication page
-│ │ ├── layout.tsx # Root layout
-│ │ ├── page.tsx # Marketing homepage
-│ │ └── globals.css # Global styles
-│ ├── components/
-│ │ ├── navigation/ # Navigation components
-│ │ └── providers/ # React providers
-│ ├── lib/
-│ │ ├── adzuna/ # Adzuna API client
-│ │ ├── supabase/ # Supabase client utilities
-│ │ ├── prisma.ts # Prisma client
-│ │ ├── rate-limit.ts # Rate limiting implementation
-│ │ └── sanitize.ts # HTML sanitization
-│ ├── test/ # Test utilities
-│ └── middleware.ts # Next.js middleware (auth + security)
-├── .env.example # Environment variables template
-├── .gitignore # Git ignore rules
-├── .nvmrc # Node version
-├── .prettierrc # Prettier configuration
-├── eslint.config.mjs # ESLint configuration
-├── next.config.ts # Next.js configuration
-├── package.json # Dependencies and scripts
-├── playwright.config.ts # Playwright configuration
-├── tsconfig.json # TypeScript configuration
-└── vitest.config.ts # Vitest configuration
-\`\`\`
+Backend notes:
 
-## Security Features
+- The backend `dev` script uses **uv**: `uv run uvicorn ...`
+- Install uv: https://docs.astral.sh/uv/
 
-### Rate Limiting
+## Docker Compose
 
-The application implements rate limiting on API endpoints using a sliding window algorithm:
+Bring up infra + backend + worker:
 
-- Per-IP rate limiting for unauthenticated requests
-- Per-user rate limiting for authenticated users
-- Configurable limits via environment variables
-- Rate limit data stored in PostgreSQL
+```bash
+docker compose up --build
+```
 
-### Security Headers
+Optional: also run the frontend container:
 
-All responses include strict security headers:
+```bash
+docker compose --profile frontend up --build
+```
 
-- Content Security Policy (CSP)
-- X-Frame-Options: DENY
-- X-Content-Type-Options: nosniff
-- Referrer-Policy: strict-origin-when-cross-origin
-- Permissions-Policy (restricted)
+Health endpoints:
 
-### HTML Sanitization
+- Backend: http://localhost:8000/healthz
+- Worker: http://localhost:8001/healthz
 
-All HTML content from external sources (job descriptions) is sanitized using DOMPurify to prevent XSS attacks.
+## Workspace layout
 
-## API Routes
-
-### POST /api/jobs/search
-
-Search for jobs using the Adzuna API.
-
-**Query Parameters:**
-
-- \`query\` (string): Job title or keywords
-- \`location\` (string): Location to search in
-- \`remote\` (boolean): Filter for remote jobs only
-- \`page\` (number): Page number (default: 1)
-- \`limit\` (number): Results per page (default: 10, max: 50)
-
-**Response:**
-\`\`\`json
-{
-"success": true,
-"data": {
-"jobs": [...],
-"total": 100,
-"page": 1,
-"perPage": 10,
-"totalPages": 10
-}
-}
-\`\`\`
-
-## Deployment
-
-### Vercel Deployment
-
-1. **Create a new Vercel project** and link your repository
-
-2. **Add environment variables** in Vercel project settings:
-   - \`DATABASE_URL\`
-   - \`NEXT_PUBLIC_SUPABASE_URL\`
-   - \`NEXT_PUBLIC_SUPABASE_ANON_KEY\`
-   - \`SUPABASE_SERVICE_ROLE_KEY\`
-   - \`ADZUNA_APP_ID\`
-   - \`ADZUNA_APP_KEY\`
-   - \`ADZUNA_COUNTRY\`
-   - \`NEXT_PUBLIC_SITE_URL\`
-   - \`RATE_LIMIT_WINDOW_SEC\`
-   - \`RATE_LIMIT_MAX_REQUESTS\`
-   - \`SENTRY_DSN\` (optional)
-   - \`SENTRY_ENABLED\` (optional)
-   - \`NEXT_PUBLIC_SENTRY_ENABLED\` (optional)
-
-3. **Set up Supabase**:
-   - Create a new Supabase project
-   - Copy the connection string to \`DATABASE_URL\`
-   - Copy the URL and anon key to the respective variables
-
-4. **Run database migrations**:
-   \`\`\`bash
-   pnpm db:migrate
-   \`\`\`
-
-5. **Deploy**: Push to your main branch or deploy manually
-
-### Environment Variables Reference
-
-| Variable                          | Required | Description                                            |
-| --------------------------------- | -------- | ------------------------------------------------------ |
-| \`DATABASE_URL\`                  | Yes      | PostgreSQL connection string                           |
-| \`NEXT_PUBLIC_SUPABASE_URL\`      | Yes      | Supabase project URL                                   |
-| \`NEXT_PUBLIC_SUPABASE_ANON_KEY\` | Yes      | Supabase anonymous key                                 |
-| \`SUPABASE_SERVICE_ROLE_KEY\`     | No       | Supabase service role key (for server-side operations) |
-| \`ADZUNA_APP_ID\`                 | Yes      | Adzuna API application ID                              |
-| \`ADZUNA_APP_KEY\`                | Yes      | Adzuna API application key                             |
-| \`ADZUNA_COUNTRY\`                | Yes      | Country code for Adzuna API (e.g., us, gb, ca)         |
-| \`NEXT_PUBLIC_SITE_URL\`          | Yes      | Full URL of your deployed site                         |
-| \`RATE_LIMIT_WINDOW_SEC\`         | No       | Rate limit window in seconds (default: 60)             |
-| \`RATE_LIMIT_MAX_REQUESTS\`       | No       | Max requests per window (default: 10)                  |
-| \`SENTRY_DSN\`                    | No       | Sentry DSN for error tracking                          |
-| \`SENTRY_ENABLED\`                | No       | Enable Sentry on server (default: false)               |
-| \`NEXT_PUBLIC_SENTRY_ENABLED\`    | No       | Enable Sentry on client (default: false)               |
-
-## CI/CD
-
-The project uses GitHub Actions for continuous integration:
-
-- **Linting**: Runs ESLint on all TypeScript files
-- **Type Checking**: Validates TypeScript types
-- **Unit Tests**: Runs Vitest tests
-- **E2E Tests**: Runs Playwright tests
-- **Build**: Ensures the project builds successfully
-- **Caching**: Caches pnpm store for faster builds
-
-## Git Hooks
-
-- **pre-commit**: Runs lint-staged (linting and formatting)
-- **commit-msg**: Validates commit messages with commitlint (conventional commits)
-
-## Testing
-
-### Unit Tests
-
-\`\`\`bash
-
-# Run once
-
-pnpm test
-
-# Watch mode
-
-pnpm test:watch
-\`\`\`
-
-### E2E Tests
-
-\`\`\`bash
-
-# Run E2E tests
-
-pnpm test:e2e
-\`\`\`
-
-## Contributing
-
-1. Create a new branch from \`main\`
-2. Make your changes
-3. Ensure all tests pass and code is formatted
-4. Create a pull request
-
-Commit messages must follow the [Conventional Commits](https://www.conventionalcommits.org/) specification.
-
-## License
-
-This project is licensed under the MIT License.
+```text
+.
+├── apps/
+│   ├── insurance-generator-frontend/
+│   └── insurance-generator-backend/
+├── archive/
+│   └── job-board-nextjs/
+├── docker-compose.yml
+├── pnpm-workspace.yaml
+└── .env.example
+```
