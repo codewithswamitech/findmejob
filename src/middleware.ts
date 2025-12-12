@@ -28,16 +28,36 @@ export async function middleware(request: NextRequest) {
     response.headers.set(key, value);
   }
 
+  const path = request.nextUrl.pathname;
+
   // Protected routes - require authentication
-  if (request.nextUrl.pathname.startsWith("/app")) {
+  if (path.startsWith("/app")) {
     if (!session) {
       return NextResponse.redirect(new URL("/auth", request.url));
     }
   }
 
+  // Workflow protected routes (JWT cookie based)
+  if (path.startsWith("/workflow") && !path.startsWith("/workflow/login")) {
+    const wfAccess = request.cookies.get("wf_access")?.value;
+    if (!wfAccess) {
+      const next = encodeURIComponent(path);
+      return NextResponse.redirect(
+        new URL(`/workflow/login?next=${next}`, request.url)
+      );
+    }
+  }
+
   // Redirect authenticated users away from auth pages
-  if (request.nextUrl.pathname.startsWith("/auth") && session) {
+  if (path.startsWith("/auth") && session) {
     return NextResponse.redirect(new URL("/app/jobs", request.url));
+  }
+
+  if (path.startsWith("/workflow/login")) {
+    const wfAccess = request.cookies.get("wf_access")?.value;
+    if (wfAccess) {
+      return NextResponse.redirect(new URL("/workflow/products", request.url));
+    }
   }
 
   return response;
